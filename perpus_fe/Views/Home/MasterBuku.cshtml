@@ -1,0 +1,238 @@
+﻿@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+@{
+    ViewData["Title"] = "Daftar Buku";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var baseUrlConfig = Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7054";
+}
+<div class="container-fluid">
+
+    <!-- Card -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">Daftar Buku</h6>
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#tambahBuku">
+                + Tambah Buku
+            </button>
+
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered" id="tableBuku" width="100%" cellspacing="0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Judul Buku</th>
+                            <th>Stock Buku</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal tambah role -->
+<div class="modal fade" id="tambahBuku" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Tambah Buku</h5>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="formAddBuku">
+                    <div class="form-group">
+                        <label>Judul Buku</label>
+                        <input type="text" class="form-control" id="judul_buku" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Stock Buku</label>
+                        <input type="number" class="form-control" id="stock_buku" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary" onclick="saveBuku()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Buku -->
+<div class="modal fade" id="editBukuModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Buku</h5>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <input type="hidden" id="edit_buku_id">
+
+                <div class="form-group">
+                    <label>Judul Buku</label>
+                    <input type="text" class="form-control" id="edit_judul_buku" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Stock Buku</label>
+                    <input type="number" class="form-control" id="edit_stock_buku" required>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button class="btn btn-warning" onclick="updateBuku()">Update</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    const BASE_URL = '@(baseUrlConfig)'.endsWith('/') ? '@(baseUrlConfig)' : '@(baseUrlConfig)' + '/';
+    let bukusData = [];
+
+    $(document).ready(function(){
+        loadBuku();
+    });
+
+    function loadBuku()
+    {
+
+        $.ajax({
+            url: BASE_URL + 'Buku',
+            type: 'GET',
+            success: function(data)
+            {
+                bukusData = data || [];
+                let tbody = '';
+                bukusData.forEach(k => {
+                    const id = k.bukuId;
+                    const judul_buku= k.judulBuku;
+                    const stock_buku = k.stockBuku;
+
+                    tbody += `
+                    <tr data-id="${id}">
+                        <td class="col-judul_buku">${judul_buku}</td>
+                        <td class="col-stock_buku">${stock_buku}</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" onclick="openEditModal(${id})">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteBuku(this)">Hapus</button>
+                        </td>
+                    </tr>`;
+
+                });
+                $('#tableBuku tbody').html(tbody);
+            },
+             error: function(xhr){
+                console.error('GET Role failed', xhr);
+                Swal.fire('Error','Gagal memuat data role. Cek console/network.', 'error');
+            }
+        })
+    }
+
+    function saveBuku()
+    {
+        const payload =
+        {
+            JudulBuku: $("#judul_buku").val(),
+            StockBuku: $("#stock_buku").val(),
+        };
+
+        $.ajax({
+            url: BASE_URL + "Buku",
+            type: 'POST',
+            contentType: 'application/json',
+
+            data: JSON.stringify(payload),
+            success: function ()
+            {
+                $("#tambahBuku").modal('hide');
+                Swal.fire('Success','Data Added Successfully!', 'success');
+                $('#formAddBuku')[0].reset();
+                loadBuku();
+            },
+            error: function(xhr){
+                console.error('POST Room failed', xhr);
+                Swal.fire('Failed','Gagal menambah role. Cek console/network.', 'error');
+            }
+        });
+    }
+
+    function openEditModal(id)
+    {
+        const buku = bukusData.find(x => x.bukuId === id);
+
+        if (!buku) return;
+        $("#edit_buku_id").val(buku.bukuId);
+        $("#edit_judul_buku").val(buku.judulBuku);
+        $("#edit_stock_buku").val(buku.stockBuku);
+
+        $("#editBukuModal").modal('show');
+    }
+
+    function updateBuku(){
+        const id = $("#edit_buku_id").val();
+
+        const payload =
+        {
+            JudulBuku: $("#edit_judul_buku").val(),
+            StockBuku: $("#edit_stock_buku").val(),
+        };
+
+        $.ajax({
+            url: BASE_URL + "Buku/" + id,
+            type: 'PUT',
+            contentType: 'application/json',
+
+            data: JSON.stringify(payload),
+            success: function ()
+            {
+                $("#editBukuModal").modal('hide');
+                Swal.fire('Success','Data Added Successfully!', 'success');
+                loadBuku();
+            },
+            error: function(xhr){
+                console.error('PUT Room failed', xhr);
+                Swal.fire('Failed','Gagal menambah role. Cek console/network.', 'error');
+            }
+        });
+    }
+
+    function deleteBuku()
+    {
+        const id = $("#edit_buku_id").val();
+        Swal.fire({
+            title: 'Are You Sure?',
+            text: 'This role data will be deleted!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, delete!',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if(result.isConfirmed){
+                $.ajax({
+                    url: BASE_URL + "Buku/" + id,
+                    type: 'DELETE',
+                    success: function ()
+                    {
+                        Swal.fire('Success','Data Added Successfully!', 'success');
+                        loadBuku();
+                    },
+                    error: function(xhr){
+                        console.error('PUT Room failed', xhr);
+                        Swal.fire('Failed','Gagal menambah role. Cek console/network.', 'error');
+                    }
+                });
+            }
+        });
+    }
+
+
+</script>
